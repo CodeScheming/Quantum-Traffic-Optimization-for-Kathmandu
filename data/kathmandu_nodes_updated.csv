@@ -1,0 +1,11 @@
+id,name,lat,lon,zone
+KTM01,Koteshwor,27.6781,85.3494,east
+KTM02,Baneshwor,27.6893,85.3427,east
+KTM03,Gaushala,27.7086,85.3482,center
+KTM04,Ratna Park,27.7064,85.3153,core
+KTM05,Kalimati,27.6978,85.3007,west
+KTM06,Balkhu,27.6837,85.296,west
+KTM07,Kalanki,27.6935,85.2813,ring
+KTM08,Balaju,27.7352,85.3042,north
+KTM09,Maharajgunj,27.7385,85.33,north
+KTM10,Chabahil,27.7175,85.3463,ring

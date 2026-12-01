@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Iterable, Tuple
 
 import matplotlib.pyplot as plt
+import pandas as pd
 import networkx as nx
 
 Edge = Tuple[str, str]
@@ -58,5 +59,27 @@ def plot_congestion_comparison(
         plt.colorbar(edges, ax=ax, label="v/c ratio")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=180)
+    plt.close(fig)
+
+
+def plot_time_slice_robustness(summary_rows: Iterable[dict], output_path: Path) -> None:
+    frame = pd.DataFrame.from_records(summary_rows)
+    if frame.empty:
+        return
+
+    pivot = frame.pivot(index="plan", columns="period", values="avg_travel_time_min")
+    pivot = pivot.loc[[plan for plan in ["baseline", "am_optimized", "pm_optimized", "robust"] if plan in pivot.index]]
+
+    ax = pivot.plot(kind="bar", figsize=(11, 6), rot=0, color=["#264653", "#e76f51"])
+    ax.set_title("AM/PM Robustness: Average Travel Time by Plan")
+    ax.set_xlabel("Plan")
+    ax.set_ylabel("Average travel time (min)")
+    ax.legend(title="Period")
+    ax.grid(axis="y", alpha=0.25)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig = ax.get_figure()
+    fig.tight_layout()
     fig.savefig(output_path, dpi=180)
     plt.close(fig)

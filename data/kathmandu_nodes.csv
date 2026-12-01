@@ -1,11 +1,23 @@
 id,name,lat,lon,zone
-KTM01,Koteshwor,27.6780,85.3490,east
-KTM02,Baneshwor,27.6880,85.3350,east
-KTM03,Gaushala,27.7060,85.3460,center
-KTM04,Ratna Park,27.7045,85.3120,core
-KTM05,Kalimati,27.6990,85.2960,west
-KTM06,Balkhu,27.6840,85.2890,west
-KTM07,Kalanki,27.6940,85.2810,ring
-KTM08,Balaju,27.7290,85.3000,north
-KTM09,Maharajgunj,27.7390,85.3290,north
-KTM10,Chabahil,27.7210,85.3460,ring
+KTM01,Koteshwor,27.6781,85.3494,east
+KTM02,Baneshwor,27.6893,85.3427,east
+KTM03,Gaushala,27.7086,85.3482,center
+KTM04,Ratna Park,27.7064,85.3153,core
+KTM05,Kalimati,27.6978,85.3007,west
+KTM06,Balkhu,27.6837,85.296,west
+KTM07,Kalanki,27.6935,85.2813,ring
+KTM08,Balaju,27.7352,85.3042,north
+KTM09,Maharajgunj,27.7385,85.33,north
+KTM10,Chabahil,27.7175,85.3463,ring
+KTM11,Tinkune,27.6845,85.3477,east
+KTM12,Maitighar,27.6945,85.3207,core
+KTM13,Thapathali,27.6905,85.318,core
+KTM14,Putalisadak,27.7054,85.321,core
+KTM15,Thamel,27.7154,85.3123,core
+KTM16,Samakhusi,27.7295,85.318,north
+KTM17,Gongabu,27.735,85.313,north
+KTM18,Satdobato,27.6585,85.325,south
+KTM19,Jawalakhel,27.673,85.314,south
+KTM20,Ekantakuna,27.666,85.301,south
+KTM21,Teku,27.6955,85.306,west
+KTM22,Boudha,27.7215,85.362,east

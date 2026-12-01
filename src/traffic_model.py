@@ -64,6 +64,78 @@ def create_peak_hour_demands() -> Dict[ODPair, float]:
         ("KTM03", "KTM07"): 460,
         ("KTM02", "KTM08"): 430,
         ("KTM05", "KTM10"): 350,
+        # added for the expanded 22-node network
+        ("KTM15", "KTM11"): 380,
+        ("KTM22", "KTM04"): 340,
+        ("KTM18", "KTM15"): 420,
+        ("KTM17", "KTM12"): 360,
+        ("KTM21", "KTM22"): 300,
+        ("KTM20", "KTM16"): 330,
+    }
+
+
+def average_demand_profiles(demand_profiles: Iterable[Mapping[ODPair, float]]) -> Dict[ODPair, float]:
+    totals: Dict[ODPair, float] = {}
+    profile_count = 0
+
+    for profile in demand_profiles:
+        profile_count += 1
+        for pair, demand in profile.items():
+            totals[pair] = totals.get(pair, 0.0) + float(demand)
+
+    if profile_count == 0:
+        return {}
+
+    return {pair: value / float(profile_count) for pair, value in totals.items()}
+
+
+def create_time_sliced_demands() -> Dict[str, Dict[ODPair, float]]:
+    base = create_peak_hour_demands()
+
+    am_multipliers = {
+        ("KTM01", "KTM07"): 1.25,
+        ("KTM01", "KTM04"): 1.15,
+        ("KTM07", "KTM03"): 1.10,
+        ("KTM06", "KTM03"): 1.05,
+        ("KTM08", "KTM05"): 0.95,
+        ("KTM10", "KTM06"): 0.90,
+        ("KTM09", "KTM01"): 0.85,
+        ("KTM03", "KTM07"): 1.00,
+        ("KTM02", "KTM08"): 1.05,
+        ("KTM05", "KTM10"): 0.95,
+        ("KTM15", "KTM11"): 1.10,
+        ("KTM22", "KTM04"): 1.10,
+        ("KTM18", "KTM15"): 1.15,
+        ("KTM17", "KTM12"): 1.05,
+        ("KTM21", "KTM22"): 0.90,
+        ("KTM20", "KTM16"): 1.10,
+    }
+
+    pm_multipliers = {
+        ("KTM01", "KTM07"): 0.95,
+        ("KTM01", "KTM04"): 1.00,
+        ("KTM07", "KTM03"): 1.05,
+        ("KTM06", "KTM03"): 0.95,
+        ("KTM08", "KTM05"): 1.10,
+        ("KTM10", "KTM06"): 1.20,
+        ("KTM09", "KTM01"): 1.15,
+        ("KTM03", "KTM07"): 1.00,
+        ("KTM02", "KTM08"): 1.05,
+        ("KTM05", "KTM10"): 1.10,
+        ("KTM15", "KTM11"): 0.95,
+        ("KTM22", "KTM04"): 0.90,
+        ("KTM18", "KTM15"): 0.90,
+        ("KTM17", "KTM12"): 1.10,
+        ("KTM21", "KTM22"): 1.15,
+        ("KTM20", "KTM16"): 0.95,
+    }
+
+    def scaled_profile(multipliers: Mapping[ODPair, float]) -> Dict[ODPair, float]:
+        return {pair: round(base[pair] * float(multipliers[pair]), 2) for pair in base}
+
+    return {
+        "AM": scaled_profile(am_multipliers),
+        "PM": scaled_profile(pm_multipliers),
     }
 
 
@@ -89,6 +161,39 @@ def _assign_flows(
     return flows
 
 
+def _main_outgoing(graph: nx.DiGraph) -> Dict[str, str]:
+    """For each node, the outgoing edge that gets the 'main' green share.
+
+    Picked as the highest-capacity outgoing edge. Nodes with a single outgoing
+    edge have no trade-off, so they are omitted (their capacity is unchanged).
+    """
+    cached = graph.graph.get("_main_out")
+    if cached is None:
+        cached = {}
+        for node in graph.nodes():
+            outs = list(graph.out_edges(node, data=True))
+            if len(outs) > 1:
+                best = max(outs, key=lambda x: (x[2]["capacity_vph"], x[1]))
+                cached[node] = best[1]
+        graph.graph["_main_out"] = cached
+    return cached
+
+
+def _capacity_factor(graph: nx.DiGraph, u: str, v: str, split: float) -> float:
+    """Green-time trade-off at node u.
+
+    split = share of green given to the main outgoing edge; the remainder goes
+    to the other approaches. split 0.5 -> factor 1.0 everywhere (neutral), so
+    the baseline no longer distorts capacities. Giving the main road more green
+    (split > 0.5) necessarily takes capacity from the minor roads, so the
+    optimizer has a real trade-off to solve.
+    """
+    main = _main_outgoing(graph).get(u)
+    if main is None:
+        return 1.0
+    return split / 0.5 if v == main else (1.0 - split) / 0.5
+
+
 def _compute_congested_times(
     graph: nx.DiGraph,
     edge_flows: Mapping[Edge, float],
@@ -100,7 +205,9 @@ def _compute_congested_times(
     for u, v, data in graph.edges(data=True):
         edge = (u, v)
         flow = float(edge_flows[edge])
-        effective_capacity = float(data["capacity_vph"]) * float(split_factors.get(u, 0.5))
+        effective_capacity = float(data["capacity_vph"]) * _capacity_factor(
+            graph, u, v, float(split_factors.get(u, 0.5))
+        )
         vc_ratio = flow / max(effective_capacity, 1e-6)
 
         # BPR travel time function with high-order penalty as v/c approaches saturation.
@@ -115,7 +222,7 @@ def evaluate_plan(
     graph: nx.DiGraph,
     od_demands: Mapping[ODPair, float],
     split_factors: Mapping[str, float],
-    msa_iterations: int = 7,
+    msa_iterations: int = 20,
 ) -> EvaluationResult:
     edge_times = _initial_edge_times(graph)
     edge_flows = {(u, v): 0.0 for u, v in graph.edges()}
